@@ -9,6 +9,14 @@ const PRESSURE_RATING_STYLES = {
   poor: "bg-coral/20 text-ink-strong dark:text-dark-ink"
 };
 
+// Wave-period quality bands: short < 7 s, moderate 7–11 s, and long > 11 s.
+const PERIOD_SCALE = {
+  min: 4,
+  max: 16,
+  moderateMin: 7,
+  longMin: 11
+};
+
 function numeric(number, digits = 1) {
   return Number.isFinite(number) ? number.toFixed(digits) : "–";
 }
@@ -16,6 +24,19 @@ function numeric(number, digits = 1) {
 function RotatingArrow({ degrees, className = "h-5 w-5" }) {
   if (!Number.isFinite(degrees)) return null;
   return <ArrowUp className={`${className} shrink-0`} style={{ transform: `rotate(${oppositeBearing(degrees)}deg)` }}/>
+}
+
+function periodLevel(seconds) {
+  if (!Number.isFinite(seconds)) return null;
+  if (seconds < PERIOD_SCALE.moderateMin) return "Short";
+  if (seconds <= PERIOD_SCALE.longMin) return "Moderate";
+  return "Long";
+}
+
+function periodPosition(seconds) {
+  if (!Number.isFinite(seconds)) return 0;
+  const clamped = Math.min(PERIOD_SCALE.max, Math.max(PERIOD_SCALE.min, seconds));
+  return ((clamped - PERIOD_SCALE.min) / (PERIOD_SCALE.max - PERIOD_SCALE.min)) * 100;
 }
 
 function SwellCompass({ degrees, direction }) {
@@ -58,6 +79,8 @@ export default function MarineCurrentConditions({ hour, t }) {
   const swellDescription = Number.isFinite(hour.swellHeightM)
     ? `Swell is coming from the ${hour.swellDirection || "reported direction"} at ${numeric(hour.swellHeightM)} m with a ${numeric(hour.swellPeriodSeconds)} s period.`
     : `Wave direction is ${hour.swellDirection || "not available"}.`;
+  const currentPeriodLevel = periodLevel(hour.swellPeriodSeconds);
+  const currentPeriodPosition = periodPosition(hour.swellPeriodSeconds);
 
   return (
     <section className="pt-1" aria-label="Current marine conditions">
@@ -80,11 +103,18 @@ export default function MarineCurrentConditions({ hour, t }) {
 
         <article className="min-w-0 rounded-2xl border border-aqua-soft/70 bg-surface p-3 transition duration-200 hover:border-primary/40 dark:border-white/10 dark:bg-white/[0.04] lg:col-span-2" aria-label={`Swell period ${numeric(hour.swellPeriodSeconds)} seconds`}>
           <div className="flex items-center gap-1.5 text-steel"><Timer size={16}/><span className="text-xs font-semibold">{t("marine.swellPeriod")}</span></div>
-          <p className="mt-4 text-3xl font-bold leading-none tabular-nums text-ink-strong dark:text-dark-ink">{numeric(hour.swellPeriodSeconds)}<span className="ml-1 text-xs font-semibold text-steel">s</span></p>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-aqua-soft/40" aria-label="Period scale from shorter to longer swell">
-            <div className="h-full w-full bg-gradient-to-r from-aqua via-primary/70 to-primary"/>
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <p className="text-3xl font-bold leading-none tabular-nums text-ink-strong dark:text-dark-ink">{numeric(hour.swellPeriodSeconds)}<span className="ml-1 text-xs font-semibold text-steel">s</span></p>
+            {currentPeriodLevel && <span className="rounded-full bg-aqua-soft/55 px-2 py-0.5 text-[9px] font-semibold text-ink-strong dark:text-dark-ink">{currentPeriodLevel}</span>}
           </div>
-          <div className="mt-1 flex justify-between text-[9px] font-medium text-steel"><span>Short</span><span>Long</span></div>
+          <div
+            className="relative mt-4 h-2 rounded-full bg-gradient-to-r from-aqua via-primary/70 to-primary"
+            role="img"
+            aria-label={`Wave period ${numeric(hour.swellPeriodSeconds)} seconds, ${currentPeriodLevel?.toLowerCase() || "unavailable"}`}
+          >
+            {Number.isFinite(hour.swellPeriodSeconds) && <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-ink shadow-sm" style={{ left: `${currentPeriodPosition}%` }} aria-hidden="true"/>}
+          </div>
+          <div className="mt-1.5 flex justify-between gap-2 text-[9px] font-medium text-steel"><span>Short · {PERIOD_SCALE.min} s</span><span>Long · {PERIOD_SCALE.max} s</span></div>
         </article>
 
         <article className="min-w-0 rounded-2xl border border-aqua-soft/70 bg-surface p-3 transition duration-200 hover:border-primary/40 dark:border-white/10 dark:bg-white/[0.04] lg:col-span-3" aria-label={`Wind ${numeric(hour.windSpeedKmh, 0)} kilometres per hour from ${hour.windDirection || "unknown"}`}>
