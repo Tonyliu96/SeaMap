@@ -87,17 +87,21 @@ export default function Sidebar({
 
   return (
       <>
-        <nav className="absolute bottom-3 left-3 right-3 z-[730] flex h-14 items-center justify-center gap-1 rounded-2xl border border-aqua-soft/70 bg-surface p-1 shadow-marine dark:border-white/10 dark:bg-dark-surface md:bottom-auto md:left-[var(--nav-rail-left)] md:right-auto md:top-1/2 md:h-auto md:w-[var(--nav-rail-width)] md:-translate-y-1/2 md:flex-col" aria-label={t("layer.title")}>
+        <nav className="absolute bottom-3 left-3 right-3 z-[730] flex h-16 items-center justify-center gap-1.5 rounded-3xl border border-aqua-soft/70 bg-surface px-2 py-2 shadow-marine-lg dark:border-white/10 dark:bg-dark-surface md:bottom-auto md:left-[var(--nav-rail-left)] md:right-auto md:top-1/2 md:h-auto md:max-h-[calc(100dvh-1.5rem)] md:w-[var(--nav-rail-width)] md:-translate-y-1/2 md:flex-col [@media(max-height:599px)]:py-2" aria-label={t("layer.title")}>
           {navigationItems.map((item) => {
             const Icon = item.icon;
             const selected = panelOpen && activeSection === item.id;
             return (
-              <button key={item.id} type="button" aria-label={item.title} aria-pressed={selected}
-                  className={`group relative grid h-12 w-12 shrink-0 place-items-center rounded-xl transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected ? "bg-aqua-soft/60 text-primary" : "text-steel hover:bg-aqua-soft/30 hover:text-primary"}`}
+              <button key={item.id} type="button" aria-label={`${item.title}. ${item.subtitle}`} aria-pressed={selected} aria-current={selected ? "page" : undefined}
+                  className={`group relative flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:h-[62px] md:w-full [@media(max-height:599px)]:h-[52px] ${selected ? "bg-aqua-soft/60 text-primary" : "text-ink hover:bg-aqua-soft/50 hover:text-primary dark:text-dark-ink"}`}
                   onClick={() => selectSection(item.id)}>
-                <Icon size={19}/>
-                {panelActivity[item.id] && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary"/>}
-                <span className="pointer-events-none absolute bottom-[calc(100%+8px)] whitespace-nowrap rounded-lg bg-ink-strong px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-marine transition group-hover:opacity-100 md:bottom-auto md:left-[calc(100%+8px)]">{item.title}</span>
+                <Icon className="h-6 w-6 shrink-0 md:h-[26px] md:w-[26px] [@media(max-height:599px)]:h-6 [@media(max-height:599px)]:w-6" aria-hidden="true"/>
+                <span className="whitespace-nowrap text-[10px] font-medium leading-none md:block [@media(max-height:599px)]:hidden">{item.shortTitle}</span>
+                {panelActivity[item.id] && <span className="absolute right-1 top-1 h-2 w-2 rounded-full border-[1.5px] border-surface bg-primary dark:border-dark-surface"/>}
+                <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+10px)] z-10 hidden w-max max-w-56 rounded-lg bg-ink-strong px-3 py-2 text-left text-white opacity-0 shadow-marine transition duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:bottom-auto md:left-[calc(100%+10px)] md:block">
+                  <span className="block text-xs font-semibold">{item.title}</span>
+                  <span className="mt-0.5 block text-[11px] font-normal leading-4 text-white/80">{item.subtitle}</span>
+                </span>
               </button>
             );
           })}

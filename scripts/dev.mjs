@@ -1,14 +1,22 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 
-const python = ".venv/bin/python";
+const pythonCandidates = [
+  process.env.PYTHON,
+  process.env.CONDA_PREFIX ? join(process.env.CONDA_PREFIX, "bin", "python") : null,
+  ".venv/bin/python"
+].filter(Boolean);
+const python = pythonCandidates.find((candidate) => existsSync(candidate));
 const environmentFiles = [".env.local", ".env.development.local", ".env"];
 
-if (!existsSync(python)) {
-  console.error("Missing .venv. Create it and install requirements.txt before starting the app.");
+if (!python) {
+  console.error("No Python environment found. Activate Conda, set PYTHON, or create .venv and install requirements.txt.");
   process.exit(1);
 }
+
+console.log(`Using Python: ${python}`);
 
 for (const file of environmentFiles) {
   if (existsSync(file)) process.loadEnvFile(file);
