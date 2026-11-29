@@ -9,31 +9,31 @@ Vercel website address: https://seamapau.vercel.app/
 
 ### Bathymetry DEM
 
-![Bathymetry DEM](public/Image/Bathymetry%20DEM.png)
+![Bathymetry DEM](docs/images/bathymetry-dem.webp)
 
 ### Isobaths at 5m Depth Intervals
 
-![Isobaths at 5m depth intervals](public/Image/Isobaths_at_5m%20depth_intervals.png)
+![Isobaths at 5m depth intervals](docs/images/isobaths-5m.webp)
 
 ### AHO Chart Explorer
 
-![AHO Chart Explorer](public/Image/AHO_Chart_Explorer.png)
+![AHO Chart Explorer](docs/images/aho-chart-explorer.webp)
 
 ### Marine Protected Area
 
-![Marine Protected Area](public/Image/Marine_Protected_Area.png)
+![Marine Protected Area](docs/images/marine-protected-area.webp)
 
 ### Tide / Marine Prompt
 
-![Tide / Marine Prompt](public/Image/Tide_or_Marine_Prompt.png)
+![Tide / Marine Prompt](docs/images/tide-marine-popup.webp)
 
 ### Satellite Map
 
-![Satellite Map](public/Image/Saatellite%20Map.png)
+![Satellite Map](docs/images/satellite-map.webp)
 
 ### NSW Coastal and Marine Environmental
 
-![NSW Coastal and Marine Environmental](public/Image/NSW_Coastal&Marine.png)
+![NSW Coastal and Marine Environmental](docs/images/nsw-coastal-marine.webp)
 
 
 ## Features

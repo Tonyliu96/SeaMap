@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 const DEFAULT_MIN_HEIGHT = 240;
 
 function clampHeight(value, minHeight) {
-  const maxHeight = Math.max(minHeight, Math.round(window.innerHeight * 0.82));
+  // The sheet lives inside the map area (between the top bar and the tab bar).
+  const maxHeight = Math.max(minHeight, Math.round(Math.min(window.innerHeight * 0.82, window.innerHeight - 140)));
   return Math.min(maxHeight, Math.max(minHeight, Math.round(value)));
 }
 
@@ -59,7 +60,7 @@ export default function ResizablePanelHandle({ onPointerDown, resizeBy, label = 
       aria-label={label}
       aria-orientation="horizontal"
       tabIndex={0}
-      className="group absolute inset-x-0 top-0 z-20 flex h-5 touch-none cursor-ns-resize items-center justify-center rounded-t-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="group absolute inset-x-0 top-0 z-20 flex h-4 touch-none cursor-ns-resize items-center justify-center rounded-t-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       onPointerDown={onPointerDown}
       onKeyDown={(event) => {
         if (event.key === "ArrowUp") {
@@ -70,7 +71,7 @@ export default function ResizablePanelHandle({ onPointerDown, resizeBy, label = 
           resizeBy(-24);
         }
       }}>
-      <span className="h-1 w-12 rounded-full bg-steel/35 transition duration-200 group-hover:bg-primary group-focus-visible:bg-primary" />
+      <span className="h-1 w-10 rounded-full bg-line transition duration-200 group-hover:bg-primary group-focus-visible:bg-primary" />
     </div>
   );
 }

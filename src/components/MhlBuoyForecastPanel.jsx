@@ -5,18 +5,17 @@ import {formatMeters, formatSeconds, formatWindDirection, formatWindSpeed} from 
 import TideChartRow from "./TideChartRow.jsx";
 import {formatDateKey, formatHour,formatNumber, formatObservedAt, groupHoursByDay} from "../utils/mhlFormatters.js";
 import { oppositeBearing } from "../utils/mapVectors.js";
-import { Badge, Card, IconButton, StatTile } from "./ui.jsx";
-import ResizablePanelHandle, { useResizablePanel } from "./ResizablePanelHandle.jsx";
+import { Badge, IconButton, StatTile } from "./ui.jsx";
+import DataPane from "./DataPane.jsx";
 
 
 const VISIBLE_HOURS = 96;
 
-export default function MhlBuoyForecastPanel({ buoy, onClose, t }) {
+export default function MhlBuoyForecastPanel({ buoy, onClose, docked = false, t }) {
   const [status, setStatus] = useState("idle");
   const [forecast, setForecast] = useState(null);
   const [hourStep, setHourStep] = useState(1);
   const forecastScrollerRef = useRef(null);
-  const panelSize = useResizablePanel("seamap-mhl-panel-height", 340, 210);
 
   useEffect(() => {
     if (!buoy) return undefined;
@@ -79,39 +78,21 @@ export default function MhlBuoyForecastPanel({ buoy, onClose, t }) {
   if (!buoy) return null;
 
   return (
-    <Card as="section" className="absolute bottom-[76px] left-3 right-3 z-[700] flex min-h-[210px] flex-col overflow-hidden rounded-t-3xl rounded-b-2xl md:bottom-4 md:left-[calc(var(--nav-rail-left)+var(--nav-rail-width)+var(--nav-panel-gap))] md:right-4" style={{ height: `${panelSize.height}px` }}>
-      <ResizablePanelHandle onPointerDown={panelSize.onPointerDown} resizeBy={panelSize.resizeBy} label="Resize wave forecast panel" />
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-aqua-soft/70 px-4 pb-3 pt-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-aqua-soft/40 text-primary">
-            <Waves size={17} />
+    <DataPane docked={docked} storageKey="seamap-mhl-panel-height" initialHeight={360} minHeight={210} label={t("mhl.panelTitle")}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-primary/30 bg-primary/10 text-primary"><Waves size={18} aria-hidden="true"/></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="truncate text-[15px] font-semibold text-ink-strong">{buoy.name ?? buoy.sitecode}</h2>
+            <Badge tone="steel" className="hidden shrink-0 font-mono text-[10px] sm:inline-flex">{buoy.sitecode}</Badge>
           </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-[15px] font-bold text-ink-strong dark:text-dark-ink">
-              {buoy.name ?? buoy.sitecode}
-              </h2>
-              <Badge tone="steel" className="hidden text-[10px] sm:inline-flex">
-                {buoy.sitecode}
-              </Badge>
-            </div>
-            <p className="truncate text-xs text-steel">
-              {t("mhl.panelTitle")} · {buoy.latitude.toFixed(4)}, {buoy.longitude.toFixed(4)}
-            </p>
-          </div>
+          <p className="truncate text-[11px] text-steel">{t("mhl.panelTitle")} · <span className="font-mono">{buoy.latitude.toFixed(4)}, {buoy.longitude.toFixed(4)}</span></p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <ObservationFreshness observedAt={forecast?.latest?.observedAt} status={status} t={t}/>
-          <IconButton
-            onClick={onClose}
-            title={t("mhl.closePanel")}
-            aria-label={t("mhl.closePanel")}>
-            <X size={15} />
-          </IconButton>
-        </div>
+        <ObservationFreshness observedAt={forecast?.latest?.observedAt} status={status} t={t}/>
+        <IconButton onClick={onClose} title={t("mhl.closePanel")} aria-label={t("mhl.closePanel")}><X size={16}/></IconButton>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2 [scrollbar-color:theme(colors.aqua)_transparent] [scrollbar-width:thin]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2 [container-type:inline-size] [scrollbar-color:theme(colors.aqua)_transparent] [scrollbar-width:thin]">
         {status === "loading" && (
           <div className="grid h-full min-h-40 place-items-center">
             <div className="flex items-center gap-2 text-sm text-steel">
@@ -140,9 +121,9 @@ export default function MhlBuoyForecastPanel({ buoy, onClose, t }) {
               onScroll={scrollForecast}
               t={t}/>
 
-            <div ref={forecastScrollerRef} className="overflow-x-auto rounded-xl border border-aqua-soft/70 [scrollbar-color:theme(colors.aqua)_transparent] [scrollbar-width:thin]">
+            <div ref={forecastScrollerRef} className="overflow-x-auto rounded-xl border border-line [scrollbar-color:theme(colors.aqua)_transparent] [scrollbar-width:thin]">
               <div
-                className="grid min-w-max text-xs text-ink-strong [&>*]:min-h-7 [&>*]:border-b [&>*]:border-r [&>*]:border-aqua-soft/60"
+                className="grid min-w-max text-xs text-ink-strong [&>*]:min-h-7 [&>*]:border-b [&>*]:border-r [&>*]:border-line"
                 style={{ gridTemplateColumns: `68px repeat(${hours.length}, 44px)` }}>
                 <DayRow hours={hours} t={t} />
                 <HeaderRow hours={hours} currentTime={currentTime} t={t} />
@@ -168,7 +149,7 @@ export default function MhlBuoyForecastPanel({ buoy, onClose, t }) {
           </>
         )}
       </div>
-    </Card>
+    </DataPane>
   );
 }
 
@@ -197,7 +178,7 @@ function DayRow({ hours, t }) {
             style={{ gridColumn: `span ${group.count}` }}>
             <span className="truncate">{group.label}</span>
             {showNow && (
-              <span className="absolute top-0 z-10 -translate-x-1/2 rounded-b-lg bg-primary px-1.5 py-0.5 text-[8px] font-bold text-white shadow-sm" style={{ left: nowLeft }}>
+              <span className="absolute top-0 z-10 -translate-x-1/2 rounded-b bg-signal px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase whitespace-nowrap text-surface" style={{ left: nowLeft }}>
                 {t("mhl.now")}
               </span>
             )}
@@ -228,7 +209,7 @@ function findNearestHourIndex(hours, now, todayKey) {
 
 function CurrentObservation({ latest, t }) {
   return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 [@container(min-width:560px)]:grid-cols-4">
         <Metric icon={Waves} title={t("mhl.latestWaveHeight")} value={formatMeters(latest?.waveHeight, t)} />
         <Metric icon={Timer} title={t("mhl.latestWavePeriod")} value={formatSeconds(latest?.wavePeriod, t)} />
         <Metric icon={Navigation} title={t("mhl.latestWaveDirection")} value={formatWindDirection(latest?.waveDirection, t)} />
@@ -277,8 +258,8 @@ function ForecastToolbar({ hourStep, setHourStep, onScroll, t }) {
               type="button"
               className={`h-7 min-w-9 rounded-md px-2 text-xs font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 hourStep === step
-                  ? "bg-primary text-white shadow-sm"
-                  : "text-steel hover:bg-white hover:text-primary"
+                  ? "bg-primary text-on-primary"
+                  : "text-steel hover:bg-surface hover:text-primary"
               }`}
               onClick={() => setHourStep(step)}>
               {step}h
@@ -371,7 +352,7 @@ function ValueRow({ icon: Icon, label, values, field, currentTime, formatter, co
 
 function currentHourClass(time, currentTime) {
   return currentTime && time.getTime() === currentTime.getTime()
-    ? "border-x border-primary bg-primary/10"
+    ? "border-x border-x-signal/70 bg-signal/10"
     : "";
 }
 
@@ -385,7 +366,7 @@ function waveHeightClass(value) {
 function windSpeedClass(value) {
   if (!Number.isFinite(value)) return "bg-bg text-steel";
   if (value >= 50) return "bg-coral/35 font-semibold text-ink-strong";
-  if (value >= 35) return "bg-ink/85 font-semibold text-white";
+  if (value >= 35) return "bg-amber/30 font-semibold text-ink-strong";
   if (value >= 25) return "bg-steel/35 text-ink-strong";
   if (value >= 15) return "bg-aqua/30 text-ink-strong";
   return "bg-aqua-soft/25 text-ink-strong";

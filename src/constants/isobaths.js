@@ -2,49 +2,17 @@ const SEED_ISOBATH_QUERY_URL =
   "https://mapprod2.environment.nsw.gov.au/arcgis/rest/services/Coastal_Marine/NSW_Marine_Lidar_Bathymetry_Data_2018/MapServer/0/query";
 
 
-const COLOR_MAP = {
-  0: "#ffee58",
-  "-5": "#78ff69",
-  "-10": "#00e5ff",
-  "-15": "#29b6f6",
-  "-20": "#448aff",
-  "-25": "#7c4dff",
-  "-30": "#ff4081",
-  "-35": "#ff7043",
-  "-40": "#ffc107",
-  "-45": "#00ffaa"
+// Sequential depth ramps (shallow → deep), one per theme so the contours read
+// on both the dark night chart and the light day map.
+const DEPTH_RAMPS = {
+  night: ["#E8EEC4", "#BDE6DA", "#92D5D5", "#70C1D1", "#5AA8CD", "#5190C6", "#5279BB", "#5A66AD", "#61579C", "#684B89"],
+  day: ["#9A8838", "#3F9C8E", "#2A93A3", "#2182A2", "#1F719D", "#245F97", "#2B4E8C", "#323F7F", "#37326E", "#3B275E"]
 };
 
-// export function getIsobathColor(contour) {
-//   switch (Math.round(Number(contour))) {
-//     case 0:
-//       return "#ffee58";
-//     case -5:
-//       return "#78ff69";
-//     case -10:
-//       return "#00e5ff";
-//     case -15:
-//       return "#29b6f6";
-//     case -20:
-//       return "#448aff";
-//     case -25:
-//       return "#7c4dff";
-//     case -30:
-//       return "#ff4081";
-//     case -35:
-//       return "#ff7043";
-//     case -40:
-//       return "#ffc107";
-//     case -45:
-//       return "#00ffaa";
-//     default:
-//       return "#ffffff";
-//   }
-// }
-
-export function getIsobathColor(contour) {
-  const rounded = Math.round(Number(contour));
-  return COLOR_MAP[rounded] ?? "#ffffff";
+export function getIsobathColor(contour, dark = true) {
+  const ramp = dark ? DEPTH_RAMPS.night : DEPTH_RAMPS.day;
+  const step = Math.round(Math.abs(Number(contour)) / 5);
+  return ramp[Math.min(Math.max(step, 0), ramp.length - 1)];
 }
 
 export function getIsobathWeight(contour) {

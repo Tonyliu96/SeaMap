@@ -83,24 +83,24 @@ export default function TideChartRow({ label, values, currentTime }) {
                 <span>{label}</span>
             </div>
 
-            <div className="relative bg-bg dark:bg-white/[0.04]" style={{ gridColumn: `span ${values.length}`, height: `${height}px` }}>
+            <div className="relative bg-bg" style={{ gridColumn: `span ${values.length}`, height: `${height}px` }}>
                 <svg width={totalWidth} height={height} className="absolute left-0 top-0 overflow-visible">
                     <defs>
                         <linearGradient id="tide-gradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#80DED9" stopOpacity="0.35" />
-                            <stop offset="100%" stopColor="#AEECEF" stopOpacity="0.08" />
+                            <stop offset="0%" stopColor="rgb(var(--c-aqua))" stopOpacity="0.32" />
+                            <stop offset="100%" stopColor="rgb(var(--c-aqua))" stopOpacity="0.04" />
                         </linearGradient>
                     </defs>
 
-                    <line x1="0" y1={zeroY} x2={totalWidth} y2={zeroY} stroke="#6D9DC5" strokeDasharray="3 3" strokeOpacity="0.5" strokeWidth="1"/>
+                    <line x1="0" y1={zeroY} x2={totalWidth} y2={zeroY} stroke="rgb(var(--c-steel))" strokeDasharray="3 3" strokeOpacity="0.5" strokeWidth="1"/>
 
                     {Number.isFinite(currentX) && (
-                        <line x1={currentX} y1="0" x2={currentX} y2={height} stroke="#068D9D" strokeOpacity="0.9" strokeWidth="1"/>
+                        <line x1={currentX} y1="0" x2={currentX} y2={height} stroke="rgb(var(--c-signal))" strokeOpacity="0.9" strokeWidth="1"/>
                     )}
 
                     <path d={areaD} fill="url(#tide-gradient)" />
 
-                    <path d={pathD} fill="none" stroke="#53599A" strokeWidth="2"/>
+                    <path d={pathD} fill="none" stroke="rgb(var(--c-primary))" strokeWidth="2"/>
 
                     {peakPoints.map((pt, idx) => {
                         const isHigh = pt.kind === "high";
@@ -115,11 +115,11 @@ export default function TideChartRow({ label, values, currentTime }) {
 
                         return (
                             <g key={idx}>
-                                <circle cx={pt.x} cy={pt.y} r="3.5" fill="#6ee7f5" stroke="#0b0d0f" strokeWidth="1.5" />
+                                <circle cx={pt.x} cy={pt.y} r="3.5" fill="rgb(var(--c-primary))" stroke="rgb(var(--c-surface))" strokeWidth="1.5" />
 
-                                <rect x={pt.x - 30} y={textY - 9} width="60" height="14" fill="#15191d" fillOpacity="0.98" stroke="#343a42" strokeWidth="0.8"/>
+                                <rect x={pt.x - 30} y={textY - 9} width="60" height="14" rx="3" fill="rgb(var(--c-surface))" fillOpacity="0.96" stroke="rgb(var(--c-line))" strokeWidth="0.8"/>
 
-                                <text x={pt.x} y={textY} textAnchor="middle" dominantBaseline="central" className="fill-[#f7f3e8] font-mono text-[9px] font-bold">
+                                <text x={pt.x} y={textY} textAnchor="middle" dominantBaseline="central" className="fill-ink-strong font-mono text-[9px] font-semibold">
                                     {labelText}
                                 </text>
                             </g>

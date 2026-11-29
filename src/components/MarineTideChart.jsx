@@ -54,13 +54,13 @@ function buildEstimatedCurve(events) {
   return samples;
 }
 
-function TideTooltip({ active, payload }) {
+function TideTooltip({ active, payload, t }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-xl border border-aqua-soft bg-surface/95 px-3 py-2 shadow-marine backdrop-blur dark:border-white/10 dark:bg-dark-surface/95">
+    <div className="rounded-xl border border-line bg-surface/95 px-3 py-2 shadow-marine backdrop-blur">
       <p className="text-[10px] font-medium tabular-nums text-steel">{point.time}</p>
-      <p className="mt-0.5 text-xs font-semibold tabular-nums text-ink-strong dark:text-dark-ink">Estimated tide {numeric(point.heightM)} m</p>
+      <p className="mt-0.5 text-xs font-semibold tabular-nums text-ink-strong">{t("marine.estimatedTide", { value: numeric(point.heightM) })}</p>
     </div>
   );
 }
@@ -93,7 +93,7 @@ export default function MarineTideChart({ tides, currentTime, locale, t }) {
   );
   const data = useMemo(() => buildEstimatedCurve(tides), [tides]);
   if (events.length < 2) {
-    return <section className="grid min-h-[220px] place-items-center rounded-2xl border border-aqua-soft/70 bg-surface text-xs text-steel shadow-sm dark:border-white/10 dark:bg-white/[0.04]">{t("marine.noTides")}</section>;
+    return <section className="grid min-h-[220px] place-items-center rounded-lg border border-line bg-surface text-xs text-steel">{t("marine.noTides")}</section>;
   }
 
   const heights = events.map((event) => event.heightM);
@@ -106,9 +106,9 @@ export default function MarineTideChart({ tides, currentTime, locale, t }) {
   const summary = events.map((event) => `${isHighTide(event) ? "High" : "Low"} tide at ${timeLabel(event.minute)}, ${numeric(event.heightM)} metres`).join("; ");
 
   return (
-    <section className="flex h-full min-w-0 flex-col rounded-2xl border border-aqua-soft/70 bg-surface p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04]" aria-label="Estimated tide chart">
+    <section className="flex h-full min-w-0 flex-col rounded-lg border border-line bg-surface p-3" aria-label="Estimated tide chart">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-ink-strong dark:text-dark-ink">{t("marine.nextTides")}</h3>
+        <h3 className="text-sm font-semibold text-ink-strong">{t("marine.nextTides")}</h3>
         <Badge tone="steel">{numeric(rawMin)}–{numeric(rawMax)} m</Badge>
       </div>
       <p className="sr-only">Estimated tide curve. {summary}</p>
@@ -118,21 +118,21 @@ export default function MarineTideChart({ tides, currentTime, locale, t }) {
           <LineChart data={data} margin={{ top: 28, right: 10, bottom: 8, left: -22 }}>
             <XAxis type="number" dataKey="hour" domain={[0, 24]} ticks={[0, 6, 12, 18, 24]} tickFormatter={(hour) => `${String(hour % 24).padStart(2, "0")}:00`} tick={{ fill: "currentColor", fontSize: 10 }} className="text-steel" tickLine={false} axisLine={false}/>
             <YAxis domain={[yMin, yMax]} tickCount={3} tick={{ fill: "currentColor", fontSize: 10 }} className="text-steel" tickLine={false} axisLine={false} unit="m"/>
-            <Tooltip content={<TideTooltip/>} cursor={{ stroke: "currentColor", strokeOpacity: 0.35 }} wrapperClassName="z-30 outline-none"/>
-            {Number.isFinite(currentHour) && <ReferenceLine x={currentHour} className="text-primary" stroke="currentColor" strokeWidth={1.5} strokeDasharray="4 4"/>}
-            <Line type="monotone" dataKey="heightM" className="text-ink" stroke="currentColor" strokeWidth={2.25} dot={<TideEventDot/>} activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false}/>
+            <Tooltip content={<TideTooltip t={t}/>} cursor={{ stroke: "currentColor", strokeOpacity: 0.35 }} wrapperClassName="z-30 outline-none"/>
+            {Number.isFinite(currentHour) && <ReferenceLine x={currentHour} className="text-signal" stroke="currentColor" strokeWidth={1.5} strokeDasharray="4 4"/>}
+            <Line type="monotone" dataKey="heightM" className="text-primary" stroke="currentColor" strokeWidth={2} dot={<TideEventDot/>} activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false}/>
           </LineChart>
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-auto grid min-h-12 grid-cols-1 items-center gap-x-3 gap-y-1 border-t border-aqua-soft/60 pt-2 sm:grid-cols-2">
+      <div className="mt-auto grid min-h-12 grid-cols-1 items-center gap-x-3 gap-y-1 border-t border-line pt-2 sm:grid-cols-2">
         {events.map((event) => {
           const high = isHighTide(event);
           return (
             <span key={`${event.time}-${event.type}-summary`} className="inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap text-[10px] font-medium text-steel">
               <span className={high ? "text-primary" : "text-coral"}>{high ? "▲" : "▼"}</span>
               <span>{high ? t("marine.highTide") : t("marine.lowTide")}</span>
-              <strong className="tabular-nums text-ink-strong dark:text-dark-ink">{new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.time))}</strong>
+              <strong className="tabular-nums text-ink-strong">{new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.time))}</strong>
               <span className="tabular-nums text-ink">{numeric(event.heightM)} m</span>
             </span>
           );

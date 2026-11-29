@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 Marine_NSWCoastalLidarCoverage_20190827/
 .vercel
+_to_delete/

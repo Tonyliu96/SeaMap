@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {GeoJSON, MapContainer, Pane, TileLayer, ZoomControl, useMap, useMapEvents} from "react-leaflet";
 import L from "leaflet";
 import AhoDepthLayer from "../layers/AhoDepthLayer.jsx";
@@ -9,6 +9,7 @@ import MhlWaveBuoyLayer from "../layers/MhlWaveBuoyLayer.jsx";
 import MarineForecastStationsLayer from "../layers/MarineForecastStationsLayer.jsx";
 import { loadNswLidarCoverage } from "../services/nswLidar.js";
 import { escapeHtml } from "../constants/localization.js";
+import { publishMapTelemetry } from "../state/mapTelemetry.js";
 import {formatMeters, formatSeconds, formatTideTime, formatWindDirection, formatWindSpeed, groupThreeDayTideEvents} from "../services/tides.js";
 
 const baseLayers = {
@@ -50,11 +51,6 @@ export default function MarineMap({
   onMarineMapPoint,
   t
 }) {
-  const [cursor, setCursor] = useState({
-    lat: -33.8688,
-    lng: 151.2093,
-    zoom: 12
-  });
   const [lidarCoverage, setLidarCoverage] = useState(null);
   const [lidarStatus, setLidarStatus] = useState("idle");
 
@@ -83,6 +79,14 @@ export default function MarineMap({
     };
   }, [lidarEnabled, selectedRegion, lidarCoverage]);
 
+  useEffect(() => {
+    publishMapTelemetry({
+      lidarEnabled: lidarEnabled && selectedRegion === "NSW",
+      lidarStatus,
+      lidarPolygons: lidarCoverage?.features?.length ?? 0
+    });
+  }, [lidarEnabled, selectedRegion, lidarStatus, lidarCoverage]);
+
   const activeBase = baseLayers[baseMap] ?? baseLayers.streets;
 
   return (
@@ -95,7 +99,7 @@ export default function MarineMap({
       doubleClickZoom
       touchZoom
       zoomControl={false}
-      className="h-full w-full">
+      className="absolute inset-0 z-0 h-full w-full">
       <ZoomControl position="topright" />
       <CollapsibleAttribution />
 
@@ -148,30 +152,25 @@ export default function MarineMap({
             <GeoJSON
               key="nsw-lidar-coverage"
               data={lidarCoverage}
-              style={(feature) => lidarStyle(feature)}
+              style={lidarStyle}
               interactive={false}/>
           </>
         )}
       </Pane>
 
-      <MapTelemetry onCursor={setCursor} />
       <MapTideQuery onTidePointQuery={onTidePointQuery} />
       <SelectedTidePopup
         selectedTideInfo={selectedTideInfo}
         setSelectedTideInfo={setSelectedTideInfo}
         t={t}/>
 
-      <div className="absolute bottom-4 right-4 z-[650] rounded-xl border border-aqua-soft/70 bg-surface/90 px-3 py-2 text-[11px] text-ink-strong shadow-marine backdrop-blur-md dark:border-white/10 dark:bg-dark-surface/90 dark:text-dark-ink">
-        <div className="grid grid-cols-[38px_1fr] gap-x-2 tabular-nums"><span className="text-steel">{t("telemetry.lat")}</span><span>{cursor.lat.toFixed(5)}</span></div>
-        <div className="grid grid-cols-[38px_1fr] gap-x-2 tabular-nums"><span className="text-steel">{t("telemetry.lng")}</span><span>{cursor.lng.toFixed(5)}</span></div>
-        <div className="grid grid-cols-[38px_1fr] gap-x-2 tabular-nums"><span className="text-steel">{t("telemetry.zoom")}</span><span>{cursor.zoom}</span></div>
-        <div className="mt-1 max-w-[210px] truncate text-steel">{t("telemetry.lidar")}{" "}{!lidarEnabled
-            ? t("telemetry.off")
-            : lidarStatus === "ready"
-              ? `${lidarCoverage?.features?.length ?? 0} ${t("telemetry.polygons")}`
-              : t(`telemetry.${lidarStatus}`)}
-        </div>
-      </div>
+      <MapTelemetry/>
+      <MapResizeWatcher/>
+      <KeepSelectionInView target={selectedMhlBuoy
+        ? [selectedMhlBuoy.latitude, selectedMhlBuoy.longitude]
+        : selectedMarineLocation && marineForecastEnabled
+          ? [selectedMarineLocation.latitude, selectedMarineLocation.longitude]
+          : null}/>
     </MapContainer>
   );
 }
@@ -333,7 +332,7 @@ function renderTidePopup(selectedTideInfo, t) {
       <div class="tide-map-popup__forecast">
         <p class="tide-map-popup__section-title">${escapeHtml(t("tide.nextThreeDays"))}</p>
         <div class="tide-map-popup__days">
-          ${rows || `<p class="text-xs text-slate-500">${escapeHtml(t("notAvailable"))}</p>`}
+          ${rows || `<p class="text-xs text-steel">${escapeHtml(t("notAvailable"))}</p>`}
         </div>
       </div>
       ${info.wavePoint ? `
@@ -361,24 +360,76 @@ function lidarStyle(feature) {
   };
 }
 
-function MapTelemetry({ onCursor }) {
+// Publishes cursor position and zoom to the status-bar store, throttled to one
+// update per animation frame. Nothing here renders, so mouse movement never
+// re-renders the map or its layers.
+function MapTelemetry() {
+  const frameRef = useRef(0);
+  const pendingRef = useRef(null);
+
+  const schedule = (next) => {
+    pendingRef.current = next;
+    if (frameRef.current) return;
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = 0;
+      publishMapTelemetry(pendingRef.current);
+    });
+  };
+
   const map = useMapEvents({
     mousemove(event) {
-      onCursor({
-        lat: event.latlng.lat,
-        lng: event.latlng.lng,
-        zoom: map.getZoom()
-      });
+      schedule({ lat: event.latlng.lat, lng: event.latlng.lng, zoom: map.getZoom() });
     },
-    zoomend() {
+    moveend() {
       const center = map.getCenter();
-      onCursor({
-        lat: center.lat,
-        lng: center.lng,
-        zoom: map.getZoom()
-      });
+      schedule({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
     }
   });
+
+  useEffect(() => () => window.cancelAnimationFrame(frameRef.current), []);
+  return null;
+}
+
+// The map column changes width when the data panel docks or the window resizes;
+// Leaflet must be told, or tiles stay sized for the old container.
+function MapResizeWatcher() {
+  const map = useMap();
+
+  useEffect(() => {
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    observer.observe(map.getContainer());
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [map]);
+
+  return null;
+}
+
+// Opening a data panel narrows the map (desktop) or covers its lower part (sheet),
+// which can hide the buoy / station that was just picked. Once the layout has
+// settled, pan just enough to bring it back into the visible area.
+function KeepSelectionInView({ target }) {
+  const map = useMap();
+  const lat = target?.[0];
+  const lng = target?.[1];
+
+  useEffect(() => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+    const timer = window.setTimeout(() => {
+      map.invalidateSize({ pan: false });
+      const size = map.getSize();
+      // Leave room for a bottom sheet on narrow layouts.
+      const bottomPadding = window.matchMedia("(min-width: 1024px)").matches ? 60 : Math.round(size.y * 0.55);
+      map.panInside([lat, lng], { paddingTopLeft: [90, 70], paddingBottomRight: [90, bottomPadding] });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [map, lat, lng]);
 
   return null;
 }

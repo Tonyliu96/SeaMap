@@ -22,18 +22,18 @@ function hourNumber(time) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function SwellTooltip({ active, payload }) {
+function SwellTooltip({ active, payload, t }) {
   if (!active || !payload?.length) return null;
   const hour = payload[0].payload;
   return (
-    <div className="min-w-44 rounded-xl border border-aqua-soft bg-surface/95 p-3 shadow-marine backdrop-blur dark:border-white/10 dark:bg-dark-surface/95">
-      <p className="mb-2 text-xs font-bold tabular-nums text-ink-strong dark:text-dark-ink">{hour.time}</p>
+    <div className="min-w-44 rounded-xl border border-line bg-surface/95 p-3 shadow-marine backdrop-blur">
+      <p className="mb-2 text-xs font-bold tabular-nums text-ink-strong">{hour.time}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-xs">
-        <dt className="text-steel">Wave height</dt><dd className="font-semibold tabular-nums text-ink">{numeric(hour.significantWaveHeightM)} m</dd>
-        <dt className="text-steel">Period</dt><dd className="font-semibold tabular-nums text-coral-ink">{numeric(hour.swellPeriodSeconds)} s</dd>
-        <dt className="text-steel">Swell from</dt><dd className="font-semibold text-ink">{hour.swellDirection || "–"}</dd>
-        <dt className="text-steel">Wind</dt><dd className="font-semibold tabular-nums text-ink">{numeric(hour.windSpeedKmh, 0)} km/h</dd>
-        <dt className="text-steel">Wind from</dt><dd className="font-semibold text-ink">{hour.windDirection || "–"}</dd>
+        <dt className="text-steel">{t("marine.tipWaveHeight")}</dt><dd className="font-semibold tabular-nums text-ink">{numeric(hour.significantWaveHeightM)} m</dd>
+        <dt className="text-steel">{t("marine.tipPeriod")}</dt><dd className="font-semibold tabular-nums text-coral-ink">{numeric(hour.swellPeriodSeconds)} s</dd>
+        <dt className="text-steel">{t("marine.swellDirection")}</dt><dd className="font-semibold text-ink">{hour.swellDirection || "–"}</dd>
+        <dt className="text-steel">{t("marine.tipWind")}</dt><dd className="font-semibold tabular-nums text-ink">{numeric(hour.windSpeedKmh, 0)} km/h</dd>
+        <dt className="text-steel">{t("marine.windDirection")}</dt><dd className="font-semibold text-ink">{hour.windDirection || "–"}</dd>
       </dl>
     </div>
   );
@@ -74,9 +74,9 @@ export default function MarineSwellChart({ hours, currentTime, t }) {
   const summary = `Wave heights range from ${numeric(minimum)} to ${numeric(maximum)} metres across ${data.length} hourly observations.`;
 
   return (
-    <section ref={containerRef} className="h-full min-w-0 rounded-2xl border border-aqua-soft/70 bg-surface p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04]" aria-label="Swell forecast chart">
+    <section ref={containerRef} className="h-full min-w-0 rounded-lg border border-line bg-surface p-3" aria-label="Swell forecast chart">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-ink-strong dark:text-dark-ink">{t("marine.waveTrend")}</h3>
+        <h3 className="text-sm font-semibold text-ink-strong">{t("marine.waveTrend")}</h3>
         <Badge tone="steel">{numeric(minimum)}–{numeric(maximum)} m</Badge>
       </div>
       <p className="sr-only">{summary}</p>
@@ -93,20 +93,20 @@ export default function MarineSwellChart({ hours, currentTime, t }) {
             <CartesianGrid className="text-aqua-soft" stroke="currentColor" strokeOpacity={0.5} vertical={false}/>
             <XAxis dataKey="time" interval="preserveStartEnd" minTickGap={32} tick={{ fill: "currentColor", fontSize: 10 }} className="text-steel" tickLine={false} axisLine={false}/>
             <YAxis domain={[0, yMaximum]} tickCount={3} tick={{ fill: "currentColor", fontSize: 10 }} className="text-steel" tickLine={false} axisLine={false} unit="m"/>
-            <Tooltip content={<SwellTooltip/>} cursor={{ stroke: "currentColor", strokeOpacity: 0.35 }} wrapperClassName="z-30 outline-none"/>
-            {currentTime && <ReferenceLine x={currentTime} className="text-primary" stroke="currentColor" strokeWidth={1.5} strokeDasharray="4 4"/>}
-            <Area type="monotone" dataKey="significantWaveHeightM" className="text-ink" stroke="currentColor" strokeWidth={2.25} fill="url(#marine-swell-area)" activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false}/>
+            <Tooltip content={<SwellTooltip t={t}/>} cursor={{ stroke: "currentColor", strokeOpacity: 0.35 }} wrapperClassName="z-30 outline-none"/>
+            {currentTime && <ReferenceLine x={currentTime} className="text-signal" stroke="currentColor" strokeWidth={1.5} strokeDasharray="4 4"/>}
+            <Area type="monotone" dataKey="significantWaveHeightM" className="text-primary" stroke="currentColor" strokeWidth={2} fill="url(#marine-swell-area)" activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false}/>
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-1 flex border-t border-aqua-soft/60 pt-2" aria-label={`Swell details every ${bandStep} hours`}>
+      <div className="mt-1 flex border-t border-line pt-2" aria-label={`Swell details every ${bandStep} hours`}>
         {bandData.map((hour, index) => (
-          <div key={hour.time} className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 text-center ${index ? "border-l border-aqua-soft/50" : ""}`}>
+          <div key={hour.time} className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 text-center ${index ? "border-l border-line" : ""}`}>
             <span className="text-[10px] font-medium tabular-nums text-steel">{hour.time}</span>
             <span className="text-[10px] font-semibold text-ink">{hour.swellDirection || "–"}</span>
             <DirectionArrow degrees={hour.swellDirectionDegrees}/>
-            <strong className="text-xs tabular-nums text-ink-strong dark:text-dark-ink">{numeric(hour.significantWaveHeightM)} m</strong>
+            <strong className="text-xs tabular-nums text-ink-strong">{numeric(hour.significantWaveHeightM)} m</strong>
             <span className="text-[10px] font-semibold tabular-nums text-coral-ink">{numeric(hour.swellPeriodSeconds)} s</span>
           </div>
         ))}

@@ -89,7 +89,7 @@ export default function MarineProtectedAreasLayer({
         L.popup({ maxWidth: 280 })
           .setLatLng(event.latlng)
           .setContent(
-            `<div class="text-sm text-slate-900">${escapeHtml(t("mpa.queryError"))}</div>`
+            `<div class="text-sm text-ink-strong">${escapeHtml(t("mpa.queryError"))}</div>`
           )
           .openOn(map);
       }
@@ -110,16 +110,16 @@ function renderProtectionPopup(attributes, t) {
   const zone = attributes.COMMENTS ?? attributes.ZONE_TYPE ?? t("notAvailable");
 
   return `
-    <div class="min-w-56 space-y-2 text-slate-900">
+    <div class="min-w-56 space-y-2 text-ink-strong">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">${escapeHtml(t("mpa.title"))}</p>
+        <p class="instrument-label !text-primary">${escapeHtml(t("mpa.title"))}</p>
         <p class="text-sm font-semibold">${escapeHtml(attributes.NAME ?? "Unnamed protected area")}</p>
       </div>
-      <div class="space-y-1 text-xs text-slate-600">
+      <div class="space-y-1 text-xs text-steel">
         <p><strong>${escapeHtml(t("mpa.zone"))}:</strong> ${escapeHtml(zone)}</p>
         <p><strong>${escapeHtml(t("mpa.authority"))}:</strong> ${escapeHtml(attributes.AUTHORITY ?? t("notAvailable"))}</p>
       </div>
-      <div class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+      <div class="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-ink-strong">
         <p class="font-semibold">${escapeHtml(t("mpa.fishing"))}</p>
         ${fishing.html}
       </div>
@@ -254,7 +254,7 @@ function getAquaticReserves() {
 
 function officialLinkHtml(url, t) {
   return `
-    <a class="mt-2 inline-flex text-sky-700 underline decoration-sky-300 underline-offset-2" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(t("mpa.officialRules"))}</a>
+    <a class="mt-2 inline-flex font-medium text-primary underline decoration-primary/40 underline-offset-2" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(t("mpa.officialRules"))}</a>
   `;
 }
 

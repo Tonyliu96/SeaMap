@@ -1,2 +1,24 @@
-<div id="root"></div>
-<script type="module" src="/src/main.jsx"></script>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07101a" />
+    <title>SeaMap · NSW Marine Viewer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+    <script>
+      // Apply the saved theme before first paint so night mode never flashes white.
+      try {
+        if (localStorage.getItem("seamap-theme") !== "light") document.documentElement.classList.add("dark");
+      } catch (error) {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

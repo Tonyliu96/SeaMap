@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState,useCallback } from "react";
 import { GeoJSON, Marker, Pane, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+import { useDarkTheme } from "../hooks/useDarkTheme.js";
 import {fetchIsobaths, getContourValue, getFeatureLabelCoordinate, getIsobathColor, getIsobathWeight} from "../constants/isobaths.js";
 
 const MIN_ISOBATH_ZOOM = 11;
@@ -8,6 +9,7 @@ const MIN_LABEL_ZOOM = 14;
 
 export default function IsobathLayer({ enabled, opacity }) {
   const map = useMap();
+  const dark = useDarkTheme();
   const [features, setFeatures] = useState(null);
   const [zoom, setZoom] = useState(() => map.getZoom());
 
@@ -23,6 +25,9 @@ export default function IsobathLayer({ enabled, opacity }) {
     }
     abortRef.current?.abort();
     abortRef.current = null;
+    // A cancelled request never delivered data, so forget its key; otherwise the
+    // next load for the same view is skipped as a duplicate and nothing renders.
+    queryKeyRef.current = "";
   }, []);
 
   const loadVisibleIsobaths = useCallback(() => {
@@ -42,9 +47,9 @@ export default function IsobathLayer({ enabled, opacity }) {
     ].join("|");
 
     if (queryKeyRef.current === queryKey) return;
-    queryKeyRef.current = queryKey;
 
     cancelPendingRequest();
+    queryKeyRef.current = queryKey;
     const controller = new AbortController();
     abortRef.current = controller;
     timeoutRef.current = window.setTimeout(async () => {
@@ -84,7 +89,7 @@ export default function IsobathLayer({ enabled, opacity }) {
       geoJsonRef.current.setStyle((feature) => {
         const contour = getContourValue(feature);
         return {
-          color: getIsobathColor(contour),
+          color: getIsobathColor(contour, dark),
           weight: getIsobathWeight(contour),
           opacity,
           lineCap: "round",
@@ -92,7 +97,7 @@ export default function IsobathLayer({ enabled, opacity }) {
         };
       });
     }
-  }, [opacity]);
+  }, [opacity, dark]);
 
 
   const labels = useMemo(() => {
@@ -110,13 +115,13 @@ export default function IsobathLayer({ enabled, opacity }) {
             coordinate,
             icon: L.divIcon({
               className: "isobath-label-icon",
-              html: `<span style="color:${getIsobathColor(contour)}; font-weight:600; text-shadow: 0 1px 2px rgba(0,0,0,0.8);">${Math.round(contour)}</span>`,
+              html: `<span style="color:${getIsobathColor(contour, dark)}">${Math.round(contour)}</span>`,
               iconSize: [34, 18],
               iconAnchor: [17, 9]
             })
           };
         }).filter(Boolean);
-  }, [features]);
+  }, [features, dark]);
 
   if (!enabled || !features) return null;
 
@@ -125,7 +130,7 @@ export default function IsobathLayer({ enabled, opacity }) {
       <GeoJSON ref={geoJsonRef} key={queryKeyRef.current} data={features} interactive={false} style={(feature) => {
           const contour = getContourValue(feature);
           return {
-            color: getIsobathColor(contour),
+            color: getIsobathColor(contour, dark),
             weight: getIsobathWeight(contour),
             opacity,
             lineCap: "round",
