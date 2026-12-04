@@ -179,6 +179,21 @@ function ConsolePanel({
         <Section dimmed={!marineProtectedEnabled}>
           <SliderField label={t("opacity")} value={marineProtectedOpacity} disabled={!marineProtectedEnabled} onChange={setMarineProtectedOpacity}/>
         </Section>
+        <Section dimmed={!marineProtectedEnabled}>
+          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-steel">{t("mpa.legend.level")}</p>
+          <ul className="space-y-2 text-sm text-ink-strong">
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-coral bg-coral/30"/>{t("mpa.zone.sanctuary")}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-amber bg-amber/30"/>{t("mpa.zone.habitat")}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-primary bg-primary/30"/>{t("mpa.zone.general")}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-steel bg-steel/30"/>{t("mpa.zone.special")}</li>
+          </ul>
+          <p className="mb-2 mt-4 text-[11px] font-medium uppercase tracking-wide text-steel">{t("mpa.legend.kind")}</p>
+          <ul className="space-y-2 text-sm text-ink-strong">
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-solid border-ink bg-raised"/>{t("mpa.legend.park")}</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 shrink-0 rounded border-2 border-dashed border-ink bg-raised"/>{t("mpa.legend.reserve")}</li>
+          </ul>
+          <p className="mt-3 text-xs text-steel">{t("mpa.hint")}</p>
+        </Section>
       </>}
 
       {section === "forecast" &&

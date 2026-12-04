@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import TopBar from "./components/TopBar.jsx";
 import StatusBar from "./components/StatusBar.jsx";
 import ConsolePanel, { NavRail } from "./components/Sidebar.jsx";
-import MhlBuoyForecastPanel from "./components/MhlBuoyForecastPanel.jsx";
-import MarineForecastPanel from "./components/MarineForecastPanel.jsx";
+import UserLocationCard from "./components/UserLocationCard.jsx";
+import LocateButton from "./components/LocateButton.jsx";
+import MpaInfoCard from "./components/MpaInfoCard.jsx";
+import TideInfoCard from "./components/TideInfoCard.jsx";
+import useUserLocation from "./hooks/useUserLocation.js";
 import MarineMap from "./maps/MarineMap.jsx";
 import { fetchTideInfo } from "./services/tides.js";
 import { fetchNearbyMarineLocations } from "./services/marineForecast.js";
 import { getMainPanels } from "./constants/mainPanels.js";
 import { createTranslator, getInitialLanguage, persistLanguage, resolveLanguage } from "./constants/localization.js";
 import { DESKTOP_QUERY, useMediaQuery } from "./hooks/useMediaQuery.js";
+
+// The chart-heavy data panels (recharts) load on first use, keeping the first paint light.
+const MhlBuoyForecastPanel = lazy(() => import("./components/MhlBuoyForecastPanel.jsx"));
+const MarineForecastPanel = lazy(() => import("./components/MarineForecastPanel.jsx"));
 
 function readStoredTheme() {
   try {
@@ -41,6 +48,9 @@ export default function App() {
   const [marineForecastLocations, setMarineForecastLocations] = useState([]);
   const [selectedMarineLocation, setSelectedMarineLocation] = useState(null);
   const [marineNearbyMessage, setMarineNearbyMessage] = useState("");
+  const [mpaIdentify, setMpaIdentify] = useState(null);
+  const [mpaRetryToken, setMpaRetryToken] = useState(0);
+  const userLocation = useUserLocation();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
   const t = useMemo(() => createTranslator(language), [language]);
@@ -73,6 +83,57 @@ export default function App() {
     setActiveSection(sectionId);
     setSidebarOpen(true);
   }, [sidebarOpen, activeSection]);
+
+  useEffect(() => {
+    if (!marineProtectedEnabled) setMpaIdentify(null);
+  }, [marineProtectedEnabled]);
+
+  useEffect(() => {
+    setMpaIdentify(null);
+  }, [selectedRegion]);
+
+  // Small screens have room for one bottom card: whichever opened last wins.
+  useEffect(() => {
+    if (!isDesktop && mpaIdentify?.status === "ready") {
+      setSelectedMarineLocation(null);
+      setSelectedMhlBuoy(null);
+    }
+  }, [isDesktop, mpaIdentify?.status]);
+
+  useEffect(() => {
+    if (!isDesktop && (selectedMarineLocation || selectedMhlBuoy)) setMpaIdentify(null);
+  }, [isDesktop, selectedMarineLocation, selectedMhlBuoy]);
+
+  // Protected-area and tide cards share one slot, so opening one closes the other.
+  useEffect(() => {
+    if (selectedTideInfo) setMpaIdentify(null);
+  }, [selectedTideInfo]);
+
+  useEffect(() => {
+    if (mpaIdentify) setSelectedTideInfo(null);
+  }, [mpaIdentify]);
+
+  useEffect(() => {
+    if (!isDesktop && selectedTideInfo?.status === "ready") {
+      setSelectedMarineLocation(null);
+      setSelectedMhlBuoy(null);
+    }
+  }, [isDesktop, selectedTideInfo?.status]);
+
+  useEffect(() => {
+    if (!isDesktop && (selectedMarineLocation || selectedMhlBuoy)) setSelectedTideInfo(null);
+  }, [isDesktop, selectedMarineLocation, selectedMhlBuoy]);
+
+  const closeTideCard = useCallback(() => setSelectedTideInfo(null), []);
+  const closeMpaCard = useCallback(() => setMpaIdentify(null), []);
+  const retryMpa = useCallback(() => setMpaRetryToken((value) => value + 1), []);
+
+  // Opening a forecast from the location card needs the forecast layer on.
+  const viewForecastFromLocation = useCallback((station) => {
+    setMarineForecastEnabled(true);
+    setSelectedMarineLocation(station);
+    setSelectedMhlBuoy(null);
+  }, []);
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
@@ -118,6 +179,10 @@ export default function App() {
       setSelectedTideInfo({ status: "error", coordinate });
     }
   }, []);
+
+  const retryTide = useCallback(() => {
+    if (selectedTideInfo?.coordinate) queryPointTide(selectedTideInfo.coordinate);
+  }, [selectedTideInfo?.coordinate, queryPointTide]);
 
   useEffect(() => {
     if (!isNsw) setSelectedMhlBuoy(null);
@@ -195,14 +260,26 @@ export default function App() {
             selectedMhlBuoy={selectedMhlBuoy}
             setSelectedMhlBuoy={selectMhlBuoy}
             selectedTideInfo={selectedTideInfo}
-            setSelectedTideInfo={setSelectedTideInfo}
             onTidePointQuery={queryPointTide}
             marineForecastEnabled={marineForecastEnabled}
             marineForecastLocations={marineForecastLocations}
             selectedMarineLocation={selectedMarineLocation}
             onSelectMarineLocation={selectMarineLocation}
             onMarineMapPoint={selectNearestMarineLocation}
+            mpaActivePoint={mpaIdentify?.latlng ?? null}
+            mpaRetryToken={mpaRetryToken}
+            onMpaIdentify={setMpaIdentify}
+            userPosition={userLocation.position}
+            userFocusKey={userLocation.focusKey}
             t={t}/>
+
+          <LocateButton status={userLocation.status} onLocate={userLocation.locate}
+              onRefocus={userLocation.refocus} onStop={userLocation.stop} t={t}/>
+          {(isDesktop || !dataPanel) && <UserLocationCard location={userLocation} onClose={userLocation.stop}
+              onRetry={userLocation.locate} onViewForecast={viewForecastFromLocation} t={t}/>}
+          <MpaInfoCard identify={mpaIdentify} onClose={closeMpaCard} onRetry={retryMpa}
+              onCheckTide={queryPointTide} t={t}/>
+          <TideInfoCard selection={selectedTideInfo} onClose={closeTideCard} onRetry={retryTide} t={t}/>
 
           <ConsolePanel
             panel={currentPanel}
@@ -240,12 +317,12 @@ export default function App() {
             onSelectMarineLocation={selectMarineLocation}
             marineNearbyMessage={marineNearbyMessage}/>
 
-          {!isDesktop && dataPanel}
+          {!isDesktop && dataPanel && <Suspense fallback={null}>{dataPanel}</Suspense>}
         </main>
 
         {isDesktop && dataPanel && (
           <aside className="relative z-[710] flex w-[clamp(440px,36vw,620px)] shrink-0 border-l border-line">
-            {dataPanel}
+            <Suspense fallback={<div className="flex-1 bg-surface" aria-busy="true"/>}>{dataPanel}</Suspense>
           </aside>
         )}
       </div>

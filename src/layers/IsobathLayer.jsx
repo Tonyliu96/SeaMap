@@ -6,6 +6,8 @@ import {fetchIsobaths, getContourValue, getFeatureLabelCoordinate, getIsobathCol
 
 const MIN_ISOBATH_ZOOM = 11;
 const MIN_LABEL_ZOOM = 14;
+// Each label is a DOM marker; cap them so dense areas stay smooth.
+const MAX_LABELS = 120;
 
 export default function IsobathLayer({ enabled, opacity }) {
   const map = useMap();
@@ -120,7 +122,7 @@ export default function IsobathLayer({ enabled, opacity }) {
               iconAnchor: [17, 9]
             })
           };
-        }).filter(Boolean);
+        }).filter(Boolean).slice(0, MAX_LABELS);
   }, [features, dark]);
 
   if (!enabled || !features) return null;

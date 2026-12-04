@@ -10,7 +10,7 @@ export default function PanelShell({ panel, open, onClose, t, children }) {
       aria-label={panel.title}
       aria-hidden={!open}
       inert={!open}
-      className={`absolute z-[720] flex flex-col overflow-hidden border-line bg-bg/[0.97] shadow-marine-lg backdrop-blur-xl transition duration-200 ease-out
+      className={`absolute z-[720] flex flex-col overflow-hidden border-line bg-bg/[0.97] shadow-marine-lg transition duration-200 ease-out
         inset-x-0 bottom-0 max-h-[78%] rounded-t-xl border-t
         md:inset-x-auto md:bottom-0 md:left-0 md:top-0 md:max-h-none md:w-[340px] md:rounded-none md:border-r md:border-t-0
         ${open ? "translate-y-0 opacity-100 md:translate-x-0" : "pointer-events-none translate-y-6 opacity-0 md:-translate-x-6 md:translate-y-0"}`}>

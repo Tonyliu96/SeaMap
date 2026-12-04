@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {GeoJSON, MapContainer, Pane, TileLayer, ZoomControl, useMap, useMapEvents} from "react-leaflet";
 import L from "leaflet";
 import AhoDepthLayer from "../layers/AhoDepthLayer.jsx";
@@ -8,9 +8,7 @@ import MarineProtectedAreasLayer from "../layers/MarineProtectedAreasLayer.jsx";
 import MhlWaveBuoyLayer from "../layers/MhlWaveBuoyLayer.jsx";
 import MarineForecastStationsLayer from "../layers/MarineForecastStationsLayer.jsx";
 import { loadNswLidarCoverage } from "../services/nswLidar.js";
-import { escapeHtml } from "../constants/localization.js";
 import { publishMapTelemetry } from "../state/mapTelemetry.js";
-import {formatMeters, formatSeconds, formatTideTime, formatWindDirection, formatWindSpeed, groupThreeDayTideEvents} from "../services/tides.js";
 
 const baseLayers = {
   streets: {
@@ -28,7 +26,7 @@ const baseLayers = {
   }
 };
 
-export default function MarineMap({
+function MarineMap({
   baseMap,
   lidarEnabled,
   bathymetryEnabled,
@@ -42,13 +40,17 @@ export default function MarineMap({
   selectedMhlBuoy,
   setSelectedMhlBuoy,
   selectedTideInfo,
-  setSelectedTideInfo,
   onTidePointQuery,
   marineForecastEnabled,
   marineForecastLocations,
   selectedMarineLocation,
   onSelectMarineLocation,
   onMarineMapPoint,
+  mpaActivePoint,
+  mpaRetryToken,
+  onMpaIdentify,
+  userPosition,
+  userFocusKey,
   t
 }) {
   const [lidarCoverage, setLidarCoverage] = useState(null);
@@ -110,6 +112,8 @@ export default function MarineMap({
         attribution={activeBase.attribution}
         maxNativeZoom={activeBase.maxNativeZoom}
         subdomains={activeBase.subdomains ?? "abc"}
+        keepBuffer={4}
+        updateWhenZooming={false}
         maxZoom={28}/>
 
       <BathymetryDemLayer
@@ -130,7 +134,11 @@ export default function MarineMap({
         enabled={marineProtectedEnabled}
         selectedState={selectedRegion}
         opacity={marineProtectedOpacity}
-        t={t}/>
+        activePoint={mpaActivePoint}
+        retryToken={mpaRetryToken}
+        onIdentify={onMpaIdentify}/>
+
+      <UserLocationLayer position={userPosition} focusKey={userFocusKey}/>
 
       <MhlWaveBuoyLayer
         enabled={selectedRegion === "NSW"}
@@ -159,10 +167,7 @@ export default function MarineMap({
       </Pane>
 
       <MapTideQuery onTidePointQuery={onTidePointQuery} />
-      <SelectedTidePopup
-        selectedTideInfo={selectedTideInfo}
-        setSelectedTideInfo={setSelectedTideInfo}
-        t={t}/>
+      <SelectedTidePin coordinate={selectedTideInfo?.coordinate}/>
 
       <MapTelemetry/>
       <MapResizeWatcher/>
@@ -173,6 +178,47 @@ export default function MarineMap({
           : null}/>
     </MapContainer>
   );
+}
+
+// Blue dot + accuracy ring for the opt-in "show my location" fix. The map only
+// flies to the user on a new focusKey, so live updates never fight a pan.
+function UserLocationLayer({ position, focusKey }) {
+  const map = useMap();
+  const lat = position?.lat;
+  const lng = position?.lng;
+  const accuracy = position?.accuracy;
+  const layersRef = useRef(null);
+
+  useEffect(() => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      if (layersRef.current) layersRef.current.forEach((layer) => map.removeLayer(layer));
+      layersRef.current = null;
+      return;
+    }
+    if (!layersRef.current) {
+      layersRef.current = [
+        L.circle([lat, lng], { radius: accuracy ?? 0, interactive: false, className: "user-location-accuracy" }).addTo(map),
+        L.circleMarker([lat, lng], { radius: 8, interactive: false, className: "user-location-dot" }).addTo(map)
+      ];
+    } else {
+      layersRef.current[0].setLatLng([lat, lng]).setRadius(accuracy ?? 0);
+      layersRef.current[1].setLatLng([lat, lng]);
+    }
+  }, [map, lat, lng, accuracy]);
+
+  useEffect(() => () => {
+    layersRef.current?.forEach((layer) => map.removeLayer(layer));
+    layersRef.current = null;
+  }, [map]);
+
+  useEffect(() => {
+    if (!focusKey || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 12), { duration: 0.8 });
+    // Only a new focusKey recentres; position updates alone must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
+
+  return null;
 }
 
 function CollapsibleAttribution() {
@@ -239,112 +285,32 @@ function MapTideQuery({ onTidePointQuery }) {
   return null;
 }
 
-function SelectedTidePopup({ selectedTideInfo, setSelectedTideInfo, t }) {
-  const map = useMapEvents({});
-  const popupRef = useRef(null);
+// Marks the spot the tide card is about; the card itself lives in App.
+function SelectedTidePin({ coordinate }) {
+  const map = useMap();
+  const pinRef = useRef(null);
+  const lat = coordinate?.lat;
+  const lng = coordinate?.lng;
 
   useEffect(() => {
-    if (!selectedTideInfo?.coordinate) return;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      if (pinRef.current) map.removeLayer(pinRef.current);
+      pinRef.current = null;
+      return;
+    }
+    if (!pinRef.current) {
+      pinRef.current = L.circleMarker([lat, lng], { radius: 7, interactive: false, className: "tide-pin" }).addTo(map);
+    } else {
+      pinRef.current.setLatLng([lat, lng]);
+    }
+  }, [map, lat, lng]);
 
-    const latlng = L.latLng(
-      selectedTideInfo.coordinate.lat,
-      selectedTideInfo.coordinate.lng
-    );
-
-    const popup = L.popup({ className: "selected-tide-popup", maxWidth: 330 })
-      .setLatLng(latlng)
-      .setContent(renderTidePopup(selectedTideInfo, t))
-      .openOn(map);
-
-    popup.on("remove", () => {
-      setSelectedTideInfo?.(null);
-    });
-    popupRef.current = popup;
-
-    return () => {
-      popup.off("remove");
-      if (popupRef.current === popup) popupRef.current = null;
-    };
-  }, [map, selectedTideInfo, setSelectedTideInfo, t]);
+  useEffect(() => () => {
+    if (pinRef.current) map.removeLayer(pinRef.current);
+    pinRef.current = null;
+  }, [map]);
 
   return null;
-}
-
-function renderTidePopup(selectedTideInfo, t) {
-  const coordinate = selectedTideInfo.coordinate;
-
-  if (selectedTideInfo.status === "loading") {
-    return `
-      <div class="tide-map-popup is-loading">
-        <p class="tide-map-popup__eyebrow">${escapeHtml(t("section.tide"))}</p>
-        <p class="tide-map-popup__title">${escapeHtml(t("tide.loadingLocation"))}</p>
-        <p class="tide-map-popup__coordinate">${coordinate.lat.toFixed(5)}, ${coordinate.lng.toFixed(5)}</p>
-      </div>
-    `;
-  }
-
-  if (selectedTideInfo.status === "error" || !selectedTideInfo.info) {
-    return `
-      <div class="tide-map-popup is-error">
-        <p class="tide-map-popup__eyebrow">${escapeHtml(t("section.tide"))}</p>
-        <p class="tide-map-popup__title">${escapeHtml(t("tide.errorLocation"))}</p>
-        <p class="tide-map-popup__coordinate">${coordinate.lat.toFixed(5)}, ${coordinate.lng.toFixed(5)}</p>
-      </div>`;}
-
-  const info = selectedTideInfo.info;
-  const groups = groupThreeDayTideEvents(info);
-  const rows = groups
-    .map(
-      (group) => `
-        <div class="tide-map-popup__day">
-          <p>${group.label}</p>
-          ${group.events
-            .map(
-              (event) => `
-                <div class="tide-map-popup__event">
-                  <span class="${event.kind === "high" ? "is-high" : "is-low"}">${escapeHtml(event.kind === "high" ? t("tide.high") : t("tide.low"))}</span>
-                  <span>${formatTideTime(event.time)}</span>
-                  <strong>${formatMeters(event.height, t)}</strong>
-                </div>`
-            ).join("")}
-        </div>`).join("");
-
-  return `
-    <div class="tide-map-popup">
-      <div class="tide-map-popup__header">
-        <div>
-          <p class="tide-map-popup__eyebrow">${escapeHtml(t("section.tide"))}</p>
-          <p class="tide-map-popup__title">${escapeHtml(t("tide.selectedTitle"))}</p>
-        </div>
-        <span class="tide-map-popup__location-dot"></span>
-      </div>
-      <p class="tide-map-popup__coordinate">${coordinate.lat.toFixed(5)}, ${coordinate.lng.toFixed(5)}</p>
-      <div class="tide-map-popup__primary">
-        <span>${escapeHtml(t("tide.seaLevel"))}</span>
-        <strong>${formatMeters(info.currentSeaLevel, t)}</strong>
-      </div>
-      <div class="tide-map-popup__metrics">
-        <div><span>${escapeHtml(t("tide.waveHeight"))}</span><strong>${formatMeters(info.waveHeight, t)}</strong></div>
-        <div><span>${escapeHtml(t("tide.wavePeriod"))}</span><strong>${formatSeconds(info.wavePeriod, t)}</strong></div>
-        <div><span>${escapeHtml(t("tide.windSpeed"))}</span><strong>${formatWindSpeed(info.windSpeed, t)}</strong></div>
-        <div><span>${escapeHtml(t("tide.windDirection"))}</span><strong>${formatWindDirection(info.windDirection, t)}</strong></div>
-      </div>
-      <div class="tide-map-popup__forecast">
-        <p class="tide-map-popup__section-title">${escapeHtml(t("tide.nextThreeDays"))}</p>
-        <div class="tide-map-popup__days">
-          ${rows || `<p class="text-xs text-steel">${escapeHtml(t("notAvailable"))}</p>`}
-        </div>
-      </div>
-      ${info.wavePoint ? `
-        <p class="tide-map-popup__source">
-          ${escapeHtml(t("tide.nearshorePoint", {
-            name: info.wavePoint.name ?? info.wavePoint.sitecode,
-            id: info.wavePoint.sitecode ?? info.wavePoint.id,
-            distance: info.wavePointDistanceKm?.toFixed(1) ?? t("notAvailable")
-          }))}
-        </p>` : ""}
-      <p class="tide-map-popup__note">${escapeHtml(t("tide.popupNote"))}</p>
-    </div>`;
 }
 
 function lidarStyle(feature) {
@@ -433,3 +399,6 @@ function KeepSelectionInView({ target }) {
 
   return null;
 }
+
+// Memoised so panel, card and locate-state changes in App don't re-render every map layer.
+export default memo(MarineMap);
